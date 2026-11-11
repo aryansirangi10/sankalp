@@ -2,17 +2,21 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Moon } from 'lucide-react';
+import { Moon } from 'lucide-react';
 
 /**
  * "Dhyan Mode" (ध्यान) Deep Focus Mode activated by 'D' key
  */
-export function DhyanMode() {
-  const [isActive, setIsActive] = useState(false);
+export function DhyanMode({ initialActive = false }: { initialActive?: boolean }) {
+  const [isActive, setIsActive] = useState(initialActive);
+
+  useEffect(() => setIsActive(initialActive), [initialActive]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'd' && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) {
+      const tag = (e.target as HTMLElement).tagName;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() === 'd' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
         setIsActive((prev) => !prev);
       }
       if (e.key === 'Escape') setIsActive(false);
@@ -22,15 +26,15 @@ export function DhyanMode() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  if (!isActive) return null;
-
   return (
     <AnimatePresence>
+      {isActive && (
       <motion.div
+        key="dhyan"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-30 pointer-events-none bg-[#0A0E1A]/90 backdrop-blur-3xl flex flex-col items-center justify-center text-center space-y-4"
+        className="fixed inset-0 z-30 pointer-events-none bg-[#0A0E1A]/95 flex flex-col items-center justify-center text-center space-y-4"
       >
         {/* Subtle Om Symbol Background */}
         <div className="text-8xl font-serif text-amber-500/10 font-bold select-none animate-pulse">
@@ -50,6 +54,7 @@ export function DhyanMode() {
           </span>
         </div>
       </motion.div>
+      )}
     </AnimatePresence>
   );
 }

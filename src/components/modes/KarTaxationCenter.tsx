@@ -3,7 +3,7 @@
 import React from 'react';
 import { Mode31Id, IndianLanguage } from '../../types/sankalp31';
 import { BharatDarshanMode } from '../BharatDarshanMode';
-import { FileText, Calendar, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 
 interface KarTaxationCenterProps {
   subMode: Mode31Id;
@@ -12,7 +12,7 @@ interface KarTaxationCenterProps {
 
 export function KarTaxationCenter({ subMode, language = 'EN' }: KarTaxationCenterProps) {
   if (subMode === 'gst_command_center') {
-    return <BharatDarshanMode />;
+    return <BharatDarshanMode initialTab="gst" />;
   }
 
   return (

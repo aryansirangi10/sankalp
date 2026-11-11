@@ -1,68 +1,72 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import { SankalpEngine } from '../engine/SankalpEngine';
+import { HEADER_HEIGHT_PX } from './SankalpHeader31';
 import { India3DMap } from './spatial/India3DMap';
 import { KpiPillars } from './spatial/KpiPillars';
 import { AiSwaram } from './spatial/AiSwaram';
 import { DhyanMode } from './spatial/DhyanMode';
-import { ALL_INDIA_STATES } from '../lib/indianStates';
-import { GROWTH_COLORS } from '../lib/indianStates';
-import { Move3d, MapPin, TrendingUp, X } from 'lucide-react';
+import { StateData, GROWTH_COLORS } from '../lib/indianStates';
+import { Move3d, MapPin, TrendingUp } from 'lucide-react';
 
-export function SankalpVisionMode() {
+const DEFAULT_KPIS = {
+  revenue: '₹12,847 Cr',
+  revenueChange: '12.5%',
+  profit: '₹3,421 Cr',
+  margin: '26.6%',
+  customers: '12.8 Lakh',
+  digitalPercent: '68%',
+  upiShare: '₹842 Cr',
+};
+
+export function SankalpVisionMode({ dhyanOnStart = false }: { dhyanOnStart?: boolean }) {
   const [engine, setEngine]           = useState<SankalpEngine | null>(null);
-  const [hoveredState, setHoveredState] = useState<typeof ALL_INDIA_STATES[0] | null>(null);
+  const [hoveredState, setHoveredState] = useState<StateData | null>(null);
+  const [webglError, setWebglError]   = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  const defaultKpis = {
-    revenue: '₹12,847 Cr',
-    revenueChange: '12.5%',
-    profit: '₹3,421 Cr',
-    margin: '26.6%',
-    customers: '12.8 Lakh',
-    digitalPercent: '68%',
-    upiShare: '₹842 Cr',
-  };
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const eng = new SankalpEngine(containerRef.current, 'map');
+    let eng: SankalpEngine;
+    try {
+      eng = new SankalpEngine(containerRef.current, 'map');
+    } catch (err) {
+      console.error('WebGL initialisation failed', err);
+      setWebglError(true);
+      return;
+    }
     setEngine(eng);
-    return () => eng.destroy();
+    return () => {
+      eng.destroy();
+      setEngine(null);
+    };
   }, []);
 
-  // Pass camera ref to scene for raycaster
-  useEffect(() => {
-    if (engine) {
-      engine.scene.userData.camera = engine.camera;
-    }
-  }, [engine]);
-
   return (
-    <div className="fixed inset-0 top-[60px] z-0 bg-[#030810] select-none">
+    <div className="fixed inset-0 z-0 bg-[#030810] select-none" style={{ top: HEADER_HEIGHT_PX }}>
       <div ref={containerRef} className="absolute inset-0 z-0 cursor-grab active:cursor-grabbing" />
 
-      {engine && (
-        <India3DMap
-          scene={engine.scene}
-          onStateHover={setHoveredState}
-        />
+      {engine && <India3DMap engine={engine} onStateHover={setHoveredState} />}
+
+      {webglError && (
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/60 font-mono">
+          3D view needs WebGL, which isn&apos;t available in this browser. Try enabling hardware acceleration.
+        </div>
       )}
 
       {/* Top KPI bar */}
-      <KpiPillars kpiData={defaultKpis} />
+      <KpiPillars kpiData={DEFAULT_KPIS} />
 
       {/* State hover tooltip */}
       {hoveredState && (
         <div
           className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none"
           style={{
-            background: 'rgba(5,10,28,0.92)',
-            backdropFilter: 'blur(20px)',
+            background: 'rgba(5,10,28,0.95)',
             border: `1px solid ${GROWTH_COLORS[hoveredState.growthBand].border}`,
             borderRadius: '1rem',
             padding: '16px 24px',
-            minWidth: '320px',
+            minWidth: 'min(320px, calc(100vw - 32px))',
             boxShadow: `0 8px 40px rgba(0,0,0,0.6), 0 0 24px ${GROWTH_COLORS[hoveredState.growthBand].bg}`,
           }}
         >
@@ -122,10 +126,9 @@ export function SankalpVisionMode() {
 
       {/* Legend */}
       <div
-        className="fixed bottom-4 left-6 z-30 flex gap-3 items-center"
+        className="fixed bottom-4 left-6 z-30 hidden sm:flex gap-3 items-center"
         style={{
-          background: 'rgba(5,8,20,0.7)',
-          backdropFilter: 'blur(12px)',
+          background: 'rgba(5,8,20,0.88)',
           border: '1px solid rgba(255,255,255,0.07)',
           borderRadius: '0.75rem',
           padding: '8px 14px',
@@ -145,14 +148,14 @@ export function SankalpVisionMode() {
       </div>
 
       {/* Controls hint */}
-      <footer className="fixed bottom-4 right-6 z-30 pointer-events-none text-[10px] font-mono text-white/30 flex gap-4">
+      <footer className="fixed bottom-16 right-6 z-30 pointer-events-none text-[10px] font-mono text-white/30 hidden md:flex gap-4">
         <span className="flex items-center gap-1 text-[#FF6B35]"><Move3d className="w-3 h-3"/> Drag to Rotate</span>
         <span>Scroll to Zoom</span>
         <span>Hover State for Details</span>
       </footer>
 
       <AiSwaram />
-      <DhyanMode />
+      <DhyanMode initialActive={dhyanOnStart} />
     </div>
   );
 }

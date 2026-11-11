@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import type { SankalpEngine } from '../../engine/SankalpEngine';
 import { ALL_INDIA_STATES, TIER_1_CITIES, TIER_2_CITIES, GROWTH_COLORS } from '../../lib/indianStates';
 import { INDIA_STATE_POLYGONS, projectToMap } from '../../lib/indiaMapData';
 
 interface India3DMapProps {
-  scene: THREE.Scene;
+  engine: SankalpEngine;
   onStateClick?: (state: typeof ALL_INDIA_STATES[0] | null) => void;
   onStateHover?: (state: typeof ALL_INDIA_STATES[0] | null) => void;
 }
+
+const MAX_REVENUE_CR = Math.max(...ALL_INDIA_STATES.map((s) => s.revenueCr));
 
 // Create a THREE.Shape from polygon coordinates [[lng,lat], ...]
 function buildShape(coords: [number, number][]): THREE.Shape | null {
@@ -25,12 +28,16 @@ function buildShape(coords: [number, number][]): THREE.Shape | null {
   return shape;
 }
 
-export function India3DMap({ scene, onStateClick, onStateHover }: India3DMapProps) {
-  const mounted = useRef(false);
+export function India3DMap({ engine, onStateClick, onStateHover }: India3DMapProps) {
+  // Callbacks via ref so the scene is built once, not on every parent render
+  const hoverRef = useRef(onStateHover);
+  const clickRef = useRef(onStateClick);
+  hoverRef.current = onStateHover;
+  clickRef.current = onStateClick;
 
   useEffect(() => {
-    if (mounted.current || !scene) return;
-    mounted.current = true;
+    const { scene, camera, renderer } = engine;
+    const canvas = renderer.domElement;
 
     const group = new THREE.Group();
     // Tilt the map for isometric-style view
@@ -70,7 +77,7 @@ export function India3DMap({ scene, onStateClick, onStateHover }: India3DMapProp
       const shape = buildShape(coords as [number, number][]);
       if (!shape) continue;
 
-      const revNorm = Math.max(0.08, Math.min(1.0, st.revenueCr / 3247.8));
+      const revNorm = Math.max(0.08, Math.min(1.0, st.revenueCr / MAX_REVENUE_CR));
       const depth    = 0.08 + revNorm * 0.6;
       const col      = GROWTH_COLORS[st.growthBand].hex;
 
@@ -206,78 +213,74 @@ export function India3DMap({ scene, onStateClick, onStateHover }: India3DMapProp
     scene.add(group);
 
     // ── Raycaster for hover ───────────────────────────────────────────────────
+    // Pointer events only record the position; the (expensive) raycast runs at
+    // most once per rendered frame, and only after the pointer actually moved.
     const raycaster  = new THREE.Raycaster();
     const mouseNDC   = new THREE.Vector2();
+    const meshes     = stateMeshes.map((s) => s.mesh);
     let hoveredMesh: THREE.Mesh | null = null;
+    let pointerDirty = false;
+    let pointerInside = false;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseNDC.x = (e.clientX / window.innerWidth)  *  2 - 1;
-      mouseNDC.y = (e.clientY / window.innerHeight) * -2 + 1;
-
-      const cam = scene.userData.camera as THREE.Camera | undefined;
-      if (!cam) return;
-      raycaster.setFromCamera(mouseNDC, cam);
-
-      const meshes = stateMeshes.map((s) => s.mesh);
-      const hits   = raycaster.intersectObjects(meshes, false);
-
-      if (hits.length > 0) {
-        const hit = hits[0].object as THREE.Mesh;
-        if (hit !== hoveredMesh) {
-          // Unhighlight previous
-          if (hoveredMesh) {
-            const mat = hoveredMesh.material as THREE.MeshStandardMaterial;
-            mat.emissiveIntensity = hoveredMesh.userData.baseEmissive;
-          }
-          hoveredMesh = hit;
-          // Highlight new
-          const mat = hit.material as THREE.MeshStandardMaterial;
-          mat.emissiveIntensity = 0.55;
-
-          const code = hit.userData.stateCode as string;
-          const st   = stateMap.get(code) || null;
-          onStateHover?.(st);
-        }
-      } else {
-        if (hoveredMesh) {
-          const mat = hoveredMesh.material as THREE.MeshStandardMaterial;
-          mat.emissiveIntensity = hoveredMesh.userData.baseEmissive;
-          hoveredMesh = null;
-          onStateHover?.(null);
-        }
+    const setHovered = (mesh: THREE.Mesh | null) => {
+      if (mesh === hoveredMesh) return;
+      if (hoveredMesh) {
+        (hoveredMesh.material as THREE.MeshStandardMaterial).emissiveIntensity = hoveredMesh.userData.baseEmissive;
       }
+      hoveredMesh = mesh;
+      if (mesh) (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.55;
+      canvas.style.cursor = mesh ? 'pointer' : '';
+      hoverRef.current?.(mesh ? stateMap.get(mesh.userData.stateCode as string) ?? null : null);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-
-    // ── Animation ─────────────────────────────────────────────────────────────
-    let animId: number;
-    let t = 0;
-
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      t += 0.016;
-
-      // Gentle city node pulse
-      cityGroup.children.forEach((child, i) => {
-        if (child instanceof THREE.Mesh && child.geometry instanceof THREE.SphereGeometry) {
-          const mat = child.material as THREE.MeshStandardMaterial;
-          mat.emissiveIntensity = 1.4 + Math.sin(t * 2.2 + i * 0.7) * 0.5;
-        }
-      });
+    const handlePointerMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      pointerInside = true;
+      pointerDirty = true;
+    };
+    const handlePointerLeave = () => {
+      pointerInside = false;
+      pointerDirty = true;
+    };
+    const handleClick = () => {
+      clickRef.current?.(hoveredMesh ? stateMap.get(hoveredMesh.userData.stateCode as string) ?? null : null);
     };
 
-    animate();
+    canvas.addEventListener('pointermove', handlePointerMove, { passive: true });
+    canvas.addEventListener('pointerleave', handlePointerLeave);
+    canvas.addEventListener('click', handleClick);
+
+    // ── Animation (runs inside the engine's single render loop) ──────────────
+    const stopFrame = engine.onFrame((t) => {
+      // City nodes share one material per tier, so pulse the materials directly
+      t1Mat.emissiveIntensity = 1.6 + Math.sin(t * 2.2) * 0.5;
+      t2Mat.emissiveIntensity = 1.2 + Math.sin(t * 2.2 + 1.4) * 0.4;
+
+      if (!pointerDirty) return;
+      pointerDirty = false;
+      if (!pointerInside) {
+        setHovered(null);
+        return;
+      }
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hit = raycaster.intersectObjects(meshes, false)[0];
+      setHovered(hit ? (hit.object as THREE.Mesh) : null);
+    });
 
     return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('mousemove', handleMouseMove);
-      mounted.current = false;
+      stopFrame();
+      canvas.removeEventListener('pointermove', handlePointerMove);
+      canvas.removeEventListener('pointerleave', handlePointerLeave);
+      canvas.removeEventListener('click', handleClick);
+      canvas.style.cursor = '';
+      gridHelper.dispose();
       disposables.forEach((g) => g.dispose());
       disposableMats.forEach((m) => m.dispose());
       scene.remove(group);
     };
-  }, [scene]);
+  }, [engine]);
 
   return null;
 }

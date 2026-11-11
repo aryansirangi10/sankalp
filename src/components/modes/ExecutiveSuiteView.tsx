@@ -8,23 +8,24 @@ import { BoardroomPresentationMode } from '../BoardroomPresentationMode';
 interface ExecutiveSuiteViewProps {
   subMode: Mode31Id;
   onNavigateTo3D: () => void;
+  onExitPresentation: () => void;
   language?: IndianLanguage;
 }
 
-export function ExecutiveSuiteView({ subMode, onNavigateTo3D, language = 'EN' }: ExecutiveSuiteViewProps) {
+export function ExecutiveSuiteView({ subMode, onNavigateTo3D, onExitPresentation, language = 'EN' }: ExecutiveSuiteViewProps) {
   if (subMode === 'sankalp_brief') {
     return <SankalpBriefMode onNavigateTo3D={onNavigateTo3D} language={language} />;
   }
 
   if (subMode === 'boardroom_presentation') {
-    return <BoardroomPresentationMode onExit={onNavigateTo3D} />;
+    return <BoardroomPresentationMode onExit={onExitPresentation} />;
   }
 
   // Investor Relations (Mode 3)
   return (
     <div className="min-h-screen bg-[#0A0E1A] text-slate-100 p-6 space-y-6 max-w-[1600px] mx-auto">
       <div className="glass-panel p-6 border border-white/10 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-bold text-lg text-white">INVESTOR RELATIONS & SHAREHOLDING DASHBOARD</h2>
             <p className="text-xs text-slate-300">Quarterly Results, SEBI Compliance, and Shareholding Pattern</p>

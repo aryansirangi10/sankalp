@@ -4,6 +4,11 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
+export type FrameCallback = (elapsedSeconds: number, deltaSeconds: number) => void;
+
+// Every post-processing pass renders at this ratio, so capping it is the biggest GPU saving on retina screens.
+const MAX_PIXEL_RATIO = 1.5;
+
 export class SankalpEngine {
   public container: HTMLElement;
   public scene: THREE.Scene;
@@ -11,9 +16,13 @@ export class SankalpEngine {
   public renderer: THREE.WebGLRenderer;
   public controls: OrbitControls;
   public composer: EffectComposer;
+  private bloom: UnrealBloomPass;
   private cursorLight: THREE.PointLight;
+  private cursorTarget = new THREE.Vector3(0, 3, 7);
   private clock = new THREE.Clock();
   private animId: number | null = null;
+  private frameCallbacks = new Set<FrameCallback>();
+  private resizeObserver: ResizeObserver;
 
   constructor(container: HTMLElement, mode: 'globe' | 'map' = 'globe') {
     this.container = container;
@@ -30,20 +39,20 @@ export class SankalpEngine {
     if (mode === 'map') {
       // Isometric-ish view from above and front for the India map
       this.camera.position.set(0, -4, 11);
-      this.camera.lookAt(0, 0, 0);
     } else {
       this.camera.position.set(0, 2.5, 9);
-      this.camera.lookAt(0, 0, 0);
     }
+    this.camera.lookAt(0, 0, 0);
+    this.scene.userData.camera = this.camera;
 
     // ── Renderer ──────────────────────────────────────────────────────────────
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: window.devicePixelRatio < 2, // high-DPI screens don't need MSAA
       alpha: false,
       powerPreference: 'high-performance',
     });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setSize(W, H);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.4;
     this.renderer.shadowMap.enabled = false;
@@ -52,13 +61,13 @@ export class SankalpEngine {
     // ── Post-Processing: Bloom ─────────────────────────────────────────────────
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    const bloom = new UnrealBloomPass(
+    this.bloom = new UnrealBloomPass(
       new THREE.Vector2(W, H),
       0.45,  // strength
       0.35,  // radius
       0.82   // threshold
     );
-    this.composer.addPass(bloom);
+    this.composer.addPass(this.bloom);
 
     // ── Orbit Controls ─────────────────────────────────────────────────────────
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -92,13 +101,21 @@ export class SankalpEngine {
 
     // Interactive cursor point light
     this.cursorLight = new THREE.PointLight(0xff8844, 1.8, 20);
-    this.cursorLight.position.set(0, 3, 7);
+    this.cursorLight.position.copy(this.cursorTarget);
     this.scene.add(this.cursorLight);
 
     // ── Events ─────────────────────────────────────────────────────────────────
-    window.addEventListener('resize', this.onResize);
-    window.addEventListener('mousemove', this.onMouseMove);
-    this.animate();
+    this.resizeObserver = new ResizeObserver(this.onResize);
+    this.resizeObserver.observe(container);
+    window.addEventListener('pointermove', this.onPointerMove, { passive: true });
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.start();
+  }
+
+  /** Register per-frame work so the whole scene shares a single render loop. */
+  public onFrame(cb: FrameCallback): () => void {
+    this.frameCallbacks.add(cb);
+    return () => this.frameCallbacks.delete(cb);
   }
 
   private onResize = () => {
@@ -110,23 +127,45 @@ export class SankalpEngine {
     this.composer.setSize(W, H);
   };
 
-  private onMouseMove = (e: MouseEvent) => {
-    const nx = (e.clientX / window.innerWidth)  * 2 - 1;
+  private onPointerMove = (e: PointerEvent) => {
+    const nx = (e.clientX / window.innerWidth) * 2 - 1;
     const ny = (e.clientY / window.innerHeight) * 2 - 1;
-    const target = new THREE.Vector3(nx * 6, -ny * 4 + 2, 7);
-    this.cursorLight.position.lerp(target, 0.08);
+    this.cursorTarget.set(nx * 6, -ny * 4 + 2, 7);
   };
+
+  private onVisibilityChange = () => {
+    if (document.hidden) this.stop();
+    else this.start();
+  };
+
+  private start() {
+    if (this.animId !== null) return;
+    this.clock.getDelta(); // discard time spent paused
+    this.animId = requestAnimationFrame(this.animate);
+  }
+
+  private stop() {
+    if (this.animId !== null) cancelAnimationFrame(this.animId);
+    this.animId = null;
+  }
 
   private animate = () => {
     this.animId = requestAnimationFrame(this.animate);
+    const delta = this.clock.getDelta();
+    const elapsed = this.clock.elapsedTime;
+    this.cursorLight.position.lerp(this.cursorTarget, 0.08);
+    this.frameCallbacks.forEach((cb) => cb(elapsed, delta));
     this.controls.update();
     this.composer.render();
   };
 
   public destroy() {
-    if (this.animId !== null) cancelAnimationFrame(this.animId);
-    window.removeEventListener('resize', this.onResize);
-    window.removeEventListener('mousemove', this.onMouseMove);
+    this.stop();
+    this.resizeObserver.disconnect();
+    window.removeEventListener('pointermove', this.onPointerMove);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.frameCallbacks.clear();
+    this.controls.dispose();
 
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line) {
@@ -135,6 +174,7 @@ export class SankalpEngine {
         mats.forEach((m) => m?.dispose?.());
       }
     });
+    this.bloom.dispose();
     this.composer.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

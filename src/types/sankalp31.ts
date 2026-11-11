@@ -33,14 +33,28 @@ export type Mode31Id =
 
 export type IndianLanguage = 'EN' | 'HI' | 'GU' | 'MR' | 'BN' | 'TA';
 
+export type ModeCategoryId =
+  | 'executive'
+  | 'spatial_3d'
+  | 'bharat_darshan'
+  | 'kar_taxation'
+  | 'vyapar_network'
+  | 'grahak_customer'
+  | 'digital_bharat'
+  | 'udyam_msme'
+  | 'buddhi_ai'
+  | 'tyohar_festival';
+
 export interface ModeCategory {
-  id: string;
+  id: ModeCategoryId;
+  labelKey: string;
   modes: { id: Mode31Id; labelKey: string }[];
 }
 
 export const SANKALP_31_CATEGORIES: ModeCategory[] = [
   {
     id: 'executive',
+    labelKey: 'catExecutive',
     modes: [
       { id: 'sankalp_brief', labelKey: 'brief' },
       { id: 'boardroom_presentation', labelKey: 'boardroom' },
@@ -49,6 +63,7 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
   },
   {
     id: 'spatial_3d',
+    labelKey: 'catSpatial',
     modes: [
       { id: 'sankalp_vision_3d', labelKey: 'vision3d' },
       { id: 'dhyan_mode', labelKey: 'dhyan' },
@@ -57,6 +72,7 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
   },
   {
     id: 'bharat_darshan',
+    labelKey: 'catBharat',
     modes: [
       { id: 'state_explorer', labelKey: 'stateExplorer' },
       { id: 'city_analytics', labelKey: 'cityAnalytics' },
@@ -66,6 +82,7 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
   },
   {
     id: 'kar_taxation',
+    labelKey: 'catTax',
     modes: [
       { id: 'gst_command_center', labelKey: 'gstCenter' },
       { id: 'itc_optimizer', labelKey: 'itcOptimizer' },
@@ -74,6 +91,7 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
   },
   {
     id: 'vyapar_network',
+    labelKey: 'catVyapar',
     modes: [
       { id: 'distributor_network', labelKey: 'distributorNetwork' },
       { id: 'supply_chain', labelKey: 'supplyChain' },
@@ -81,7 +99,17 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
     ],
   },
   {
+    id: 'grahak_customer',
+    labelKey: 'catCustomer',
+    modes: [
+      { id: 'customer_360', labelKey: 'customer360' },
+      { id: 'loyalty_yatra', labelKey: 'loyaltyYatra' },
+      { id: 'churn_raksha', labelKey: 'churnRaksha' },
+    ],
+  },
+  {
     id: 'digital_bharat',
+    labelKey: 'catDigital',
     modes: [
       { id: 'upi_analytics', labelKey: 'upi' },
       { id: 'ecommerce_dashboard', labelKey: 'ecommerce' },
@@ -90,6 +118,7 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
   },
   {
     id: 'udyam_msme',
+    labelKey: 'catMsme',
     modes: [
       { id: 'msme_health', labelKey: 'msmeHealth' },
       { id: 'loan_eligibility', labelKey: 'loanEligibility' },
@@ -97,7 +126,17 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
     ],
   },
   {
+    id: 'buddhi_ai',
+    labelKey: 'catAi',
+    modes: [
+      { id: 'ai_sahayak', labelKey: 'aiSahayak' },
+      { id: 'predictive_alerts', labelKey: 'predictiveAlerts' },
+      { id: 'auto_report_generator', labelKey: 'autoReport' },
+    ],
+  },
+  {
     id: 'tyohar_festival',
+    labelKey: 'catFestival',
     modes: [
       { id: 'festival_calendar', labelKey: 'festivalCalendar' },
       { id: 'season_comparison', labelKey: 'seasonComparison' },
@@ -105,3 +144,13 @@ export const SANKALP_31_CATEGORIES: ModeCategory[] = [
     ],
   },
 ];
+
+export const ALL_MODE_IDS: Mode31Id[] = SANKALP_31_CATEGORIES.flatMap((c) => c.modes.map((m) => m.id));
+
+export function categoryOf(mode: Mode31Id): ModeCategory {
+  return SANKALP_31_CATEGORIES.find((c) => c.modes.some((m) => m.id === mode)) ?? SANKALP_31_CATEGORIES[0];
+}
+
+export function isModeId(value: string): value is Mode31Id {
+  return (ALL_MODE_IDS as string[]).includes(value);
+}

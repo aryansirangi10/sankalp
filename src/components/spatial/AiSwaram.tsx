@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bot, Send, Sparkles, X, Mic } from 'lucide-react';
+import { Bot, Send, Sparkles, X } from 'lucide-react';
 
 /**
  * AI Sahayak Particle Swarm Overlay & Voice/Text Query Drawer in Hinglish
@@ -30,10 +30,12 @@ export function AiSwaram() {
       {/* Floating AI Sahayak Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-40 px-4 py-2.5 rounded-full glass-panel border border-[#FF6B35]/50 text-amber-300 text-xs font-bold flex items-center gap-2 hover:bg-saffron-600/20 transition-all shadow-xl cursor-pointer"
+        aria-expanded={isOpen}
+        aria-label="Open Sankalp Sahayak"
+        className="fixed bottom-6 right-6 z-40 px-4 py-2.5 rounded-full glass-panel border border-[#FF6B35]/50 text-amber-300 text-xs font-bold flex items-center gap-2 hover:bg-[#FF6B35]/20 transition-all shadow-xl cursor-pointer"
       >
         <Bot className="w-4 h-4 text-[#FF6B35] animate-pulse" />
-        <span>Sankalp Sahayak (AI Swaram)</span>
+        <span className="hidden sm:inline">Sankalp Sahayak (AI Swaram)</span>
       </button>
 
       {/* Query Drawer */}
@@ -43,13 +45,13 @@ export function AiSwaram() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed bottom-20 right-6 z-40 w-80 sm:w-96 glass-panel p-4 border border-[#FF6B35]/40 shadow-2xl space-y-3 bg-[#0A0E1A]/95"
+            className="fixed bottom-20 right-6 z-40 w-[calc(100vw-3rem)] max-w-sm sm:w-96 glass-panel p-4 border border-[#FF6B35]/40 shadow-2xl space-y-3 bg-[#0A0E1A]/95"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <div className="flex items-center gap-2 text-xs font-bold text-white">
                 <Sparkles className="w-4 h-4 text-[#FF6B35]" /> Sankalp Sahayak (संकल्प सहायक)
               </div>
-              <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white">
+              <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white" aria-label="Close">
                 <X className="w-4 h-4" />
               </button>
             </div>

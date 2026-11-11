@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { memo } from 'react';
 import { TrendingUp, TrendingDown, Minus, ArrowUpRight } from 'lucide-react';
 
 interface KpiPillarsProps {
@@ -60,19 +60,18 @@ const TrendIcon = ({ trend }: { trend: string }) => {
   return <Minus className="w-3.5 h-3.5" />;
 };
 
-export function KpiPillars({ kpiData }: KpiPillarsProps) {
+export const KpiPillars = memo(function KpiPillars({ kpiData }: KpiPillarsProps) {
   const items = cards(kpiData);
 
   return (
-    <div className="absolute top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-5xl flex gap-3 z-20 pointer-events-none">
+    <div className="absolute top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-5xl grid grid-cols-2 md:grid-cols-4 gap-3 z-20 pointer-events-none">
       {items.map((card, i) => (
         <div
           key={i}
-          className="flex-1 pointer-events-auto rounded-2xl p-3 sm:p-4 border"
+          className="pointer-events-auto rounded-2xl p-3 sm:p-4 border"
           style={{
-            background: 'rgba(5,8,25,0.75)',
-            backdropFilter: 'blur(20px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+            // Opaque instead of backdrop-blur: blurring a live WebGL canvas costs a full re-blur every frame
+            background: 'rgba(5,8,25,0.9)',
             borderColor: 'rgba(255,255,255,0.07)',
             boxShadow: `0 8px 32px rgba(0,0,0,0.5), 0 0 20px ${card.glow}`,
           }}
@@ -109,4 +108,4 @@ export function KpiPillars({ kpiData }: KpiPillarsProps) {
       ))}
     </div>
   );
-}
+});

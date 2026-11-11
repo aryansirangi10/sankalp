@@ -1,18 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Globe, FileText, Network, CheckCircle2, TrendingUp, DollarSign } from 'lucide-react';
+import { Globe, FileText, Network } from 'lucide-react';
 import { ALL_INDIA_STATES } from '../lib/indianStates';
 
-export function BharatDarshanMode() {
-  const [activeTab, setActiveTab] = useState<'map' | 'gst' | 'network'>('map');
+const MAX_REVENUE_CR = Math.max(...ALL_INDIA_STATES.map((s) => s.revenueCr));
+
+type BharatTab = 'map' | 'gst' | 'network';
+
+export function BharatDarshanMode({ initialTab = 'map' }: { initialTab?: BharatTab }) {
+  const [activeTab, setActiveTab] = useState<BharatTab>(initialTab);
 
   return (
     <div className="min-h-screen bg-[#0A0E1A] text-slate-100 p-6 space-y-6 max-w-[1600px] mx-auto">
       {/* Tab Switcher: Bharat Darshan Map vs Kar Analytics GST vs Vyapar Setu Network */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => setActiveTab('map')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
@@ -21,7 +24,7 @@ export function BharatDarshanMode() {
                 : 'bg-white/5 text-slate-400 hover:text-white'
             }`}
           >
-            <Globe className="w-4 h-4" /> Bharat Darshan (28 States)
+            <Globe className="w-4 h-4" /> Bharat Darshan (36 States/UTs)
           </button>
 
           <button
@@ -62,9 +65,9 @@ export function BharatDarshanMode() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 max-h-[60vh] overflow-y-auto pr-1">
-            {ALL_INDIA_STATES.map((st, idx) => (
+            {ALL_INDIA_STATES.map((st) => (
               <div
-                key={idx}
+                key={st.code}
                 className="state-row space-y-2"
               >
                 <div className="flex items-center justify-between">
@@ -85,7 +88,7 @@ export function BharatDarshanMode() {
                 </div>
 
                 <div className="progress-track">
-                  <div className="progress-fill" style={{ width: `${Math.min(100, (st.revenueCr / 3247.8) * 100)}%` }} />
+                  <div className="progress-fill" style={{ width: `${Math.min(100, (st.revenueCr / MAX_REVENUE_CR) * 100)}%` }} />
                 </div>
               </div>
             ))}

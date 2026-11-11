@@ -32,11 +32,11 @@ export function BharatDarshanExplorer({ subMode, language = 'EN' }: BharatDarsha
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {TIER_1_CITIES.map((c, idx) => (
-            <div key={idx} className="p-4 rounded-xl bg-black/40 border border-white/10 font-mono text-xs space-y-2">
+          {TIER_1_CITIES.map((c) => (
+            <div key={c.name} className="p-4 rounded-xl bg-black/40 border border-white/10 font-mono text-xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-white text-sm">{c.name}</span>
-                <span className="px-2 py-0.5 rounded bg-saffron-500/20 text-[#FF6B35] text-[10px]">
+                <span className="px-2 py-0.5 rounded bg-[#FF6B35]/20 text-[#FF6B35] text-[10px]">
                   {c.tier}
                 </span>
               </div>

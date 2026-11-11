@@ -12,315 +12,334 @@
 **India's premier AI-powered FMCG/B2B enterprise analytics platform**  
 _31 intelligent modes · 36 states & UTs · Real-time WebSocket telemetry · 3D India Map_
 
-[Live Demo](#running-locally) · [Architecture](#architecture) · [Features](#features) · [API Docs](#api-reference)
-
 </div>
 
 ---
 
-## Overview
-
-**SANKALP** (सं​कल्प — Sanskrit for "resolve/commitment") is a full-stack enterprise analytics command center built for Indian FMCG, pharma, and B2B companies. It unifies GST intelligence, distributor networks, customer analytics, and real-time sales telemetry into a single immersive interface with a 3D India map at its core.
-
-> Built with Next.js 14, Three.js, Express, PostgreSQL, Prisma, and WebSocket — fully containerized with Docker Compose.
+> **⚠️ Important for new visitors:**  
+> This project runs **locally on your own computer**. `localhost:3000` is not a public URL — it only works on the machine where you start the app.  
+> To run and view this project, follow the **Quick Start** guide below.  
+> To share it publicly with others online, see the **Deployment** section.
 
 ---
 
-## Features
+## 🚀 Quick Start (Run on Your Computer)
 
-### 🗺️ 3D India Map
-- **Extruded state polygons** with real geographic outlines for all 28 states + 8 UTs
-- **Revenue-proportional tower heights** — Maharashtra towers above Lakshadweep at a glance
-- **Growth band color coding**: 🟢 High Growth · 🔵 Optimal · 🟡 Monitor · 🔴 Recovery
-- **8 Tier-1 city nodes** (Mumbai, Delhi, Bengaluru, Hyderabad, Chennai, Kolkata, Ahmedabad, Pune)
-- **Bezier arc connections** between major commercial hubs
-- **Interactive hover tooltips** showing 6 KPIs per state in real time
-- Isometric camera with drag/pan/zoom controls
+You only need **one tool** installed: [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
-### 📊 31 Analytics Modes
-| Category | Modes |
+### Step 1 — Install Docker Desktop
+
+Download and install Docker Desktop for your OS:
+
+| OS | Download Link |
 |---|---|
-| **Executive** | Sankalp Brief, Boardroom Presentation, Investor Relations |
-| **Spatial** | Sankalp Vision 3D, Dhyan Mode, Yugantar Time Travel |
-| **Territory** | State Explorer, City Analytics, Pincode Intelligence, Constituency Analytics |
-| **Tax & Compliance** | GST Command Center, ITC Optimizer, Compliance Calendar |
-| **Distribution** | Distributor Network, Supply Chain, Inventory Panchayat |
-| **Customer** | Customer 360, Loyalty Yatra, Churn Raksha |
-| **Payments** | UPI Analytics, E-Commerce Dashboard, Social Commerce |
-| **Finance** | MSME Health, Loan Eligibility, Govt Schemes |
-| **AI** | AI Sahayak, Predictive Alerts, Auto Report Generator |
-| **Seasonal** | Festival Calendar, Season Comparison, Campaign ROI |
+| macOS | https://docs.docker.com/desktop/install/mac-install/ |
+| Windows | https://docs.docker.com/desktop/install/windows-install/ |
+| Linux | https://docs.docker.com/desktop/install/linux-install/ |
 
-### 🇮🇳 India-First Design
-- **All 36 states/UTs** with GST codes, revenue, growth, EBITDA, UPI share, retailer count
-- **6 Indian language support**: English, Hindi (हिंदी), Gujarati (ગુજરાતી), Marathi (मराठी), Bengali (বাংলা), Tamil (தமிழ்)
-- **Indian Fiscal Year** (April → March) calendar and festival peak tracking (Diwali, Holi, Eid, Pongal)
-- **GST slab analysis**: 0%, 5%, 12%, 18%, 28% with ITC reconciliation
-
-### ⚡ Real-Time Data
-- **WebSocket stream** broadcasting live `LIVE_SALE` events
-- **REST API** for KPI summary, state leaderboard, GST analytics
-- **PostgreSQL** with Prisma ORM and optimized indexes
-- Rate-limited and helmet-secured Express backend
-
-### 🎨 Premium UI/UX
-- **Sora** display font · **Inter** body · **JetBrains Mono** data · **Noto Sans Devanagari** Hindi
-- Glassmorphism cards with tricolor (saffron/white/green) top accent
-- ACES filmic tone mapping with Unreal Bloom post-processing
-- Framer Motion animated state rows with search, filter, and sort
+> After installing, **open Docker Desktop** and wait for it to show "Docker is running" (green icon in system tray).
 
 ---
 
-## Tech Stack
+### Step 2 — Clone This Repository
 
-| Layer | Technology |
-|---|---|
-| **Frontend** | Next.js 14 (App Router), React 18, TypeScript 5.5 |
-| **3D Engine** | Three.js r166, ExtrudeGeometry, EffectComposer, UnrealBloomPass |
-| **Animation** | Framer Motion 11 |
-| **Styling** | Tailwind CSS 3.4 + Vanilla CSS design tokens |
-| **Icons** | Lucide React |
-| **Backend** | Express 4, Node.js 18, ts-node-dev |
-| **Real-Time** | WebSocket (ws library) |
-| **Database** | PostgreSQL 16, Prisma ORM 5 |
-| **Security** | Helmet.js, express-rate-limit |
-| **Infrastructure** | Docker Compose (frontend + backend + postgres) |
+Open your **Terminal** (macOS/Linux) or **Command Prompt** (Windows) and run:
+
+```bash
+git clone https://github.com/aryansirangi10/sankalp.git
+cd sankalp
+```
+
+> Don't have Git? Download it from https://git-scm.com/downloads
 
 ---
 
-## Architecture
+### Step 3 — Start the App
+
+Run this single command inside the `sankalp` folder:
+
+```bash
+docker compose up --build
+```
+
+This will automatically:
+- ✅ Install all dependencies
+- ✅ Set up the PostgreSQL database
+- ✅ Build the frontend (Next.js)
+- ✅ Start the backend API (Express)
+- ✅ Connect everything together
+
+> **First run takes ~2–3 minutes** to download and build everything.  
+> Subsequent runs are instant (everything is cached).
+
+You'll know it's ready when you see this in the terminal:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        SANKALP Platform                          │
-├──────────────────────┬──────────────────────┬───────────────────┤
-│   Next.js Frontend   │   Express Backend     │   PostgreSQL DB   │
-│   :3000              │   :4001               │   :5432           │
-│                      │                       │                   │
-│  ┌─────────────┐     │  REST API             │  Tables:          │
-│  │ 3D India    │     │  GET /health          │  - transactions   │
-│  │ Map Engine  │◄────┤  GET /api/kpi/summary │  - states         │
-│  │ (Three.js)  │     │  GET /api/states/     │  - customers      │
-│  └─────────────┘     │      leaderboard      │  - distributors   │
-│                      │  GET /api/gst/        │                   │
-│  ┌─────────────┐     │      analytics        │  Indexes on:      │
-│  │ 31 Mode     │     │                       │  - state_code     │
-│  │ Dashboard   │     │  WebSocket :4001      │  - created_at     │
-│  │ Components  │◄────┤  LIVE_SALE events     │  - customer_id    │
-│  └─────────────┘     │  (broadcast every 2s) │                   │
-│                      │                       │                   │
-│  ┌─────────────┐     │  Security:            │  ORM: Prisma 5    │
-│  │ State Data  │     │  - Helmet headers     │                   │
-│  │ 36 States   │     │  - Rate limiting      │                   │
-│  │ + UTs       │     │  - CORS config        │                   │
-│  └─────────────┘     │                       │                   │
-└──────────────────────┴──────────────────────┴───────────────────┘
+✓ Ready on http://localhost:3000
+SANKALP Backend running on port 4001
 ```
 
 ---
 
-## Project Structure
+### Step 4 — Open in Your Browser
+
+Once you see "Ready", open your browser and go to:
+
+```
+http://localhost:3000
+```
+
+> 🔒 **Remember:** This URL only works on **your computer**.  
+> Friends and colleagues cannot visit this link — it's not on the internet.  
+> See [Deployment](#-deployment--sharing-publicly) below to share it publicly.
+
+---
+
+### Step 5 — Stop the App
+
+When you're done, press `Ctrl + C` in the terminal, then run:
+
+```bash
+docker compose down
+```
+
+To start it again later (no rebuild needed):
+
+```bash
+docker compose up
+```
+
+### Optional — Load Sample Sales Into the Database
+
+With the app running, seed 500 sample GST invoices into PostgreSQL (safe to run more than once):
+
+```bash
+docker exec sankalp_backend npm run seed:prod
+```
+
+They are then served by `GET /api/sales/by-state`.
+
+---
+
+## 🌐 Deployment — Sharing Publicly
+
+To let **anyone in the world** access SANKALP, you need to deploy it to a cloud server. Here are the best free options:
+
+### Option A — Railway (Recommended, easiest, free tier)
+
+Railway can host the entire stack (frontend + backend + database) in one click.
+
+1. Go to **https://railway.app** and sign up (free)
+2. Click **"New Project" → "Deploy from GitHub repo"**
+3. Select `aryansirangi10/sankalp`
+4. Railway will auto-detect `docker-compose.yml` and deploy everything
+5. You'll get a public URL like `https://sankalp-production.up.railway.app`
+
+[![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/new/template)
+
+---
+
+### Option B — Render (Free tier available)
+
+1. Go to **https://render.com** → Sign up
+2. **New → Web Service → Connect GitHub → `aryansirangi10/sankalp`**
+3. For the database, create a **New → PostgreSQL** service
+4. Set `DATABASE_URL` environment variable from the Render dashboard
+5. Your app gets a URL like `https://sankalp.onrender.com`
+
+> ⚠️ Render free tier **sleeps after 15 min of inactivity** — first visit may take 30 seconds.
+
+---
+
+### Option C — Vercel (Frontend only)
+
+If you only want the frontend (no live WebSocket/backend):
+
+```bash
+npm install -g vercel
+vercel --prod
+```
+
+> The 3D map and UI will work. Real-time WebSocket events won't work without a separate backend.
+
+---
+
+### Option D — Your Own VPS (DigitalOcean / AWS / Hetzner)
+
+For full control on a cloud server (Ubuntu recommended):
+
+```bash
+# On your server:
+git clone https://github.com/aryansirangi10/sankalp.git
+cd sankalp
+docker compose up -d --build
+
+# App runs on port 3000. Point your domain with Nginx.
+```
+
+---
+
+## 📦 What's in This Project
 
 ```
 sankalp/
 ├── src/
 │   ├── app/
-│   │   ├── globals.css          # Design system (tokens, glassmorphism, fonts)
+│   │   ├── globals.css          # Design system (glassmorphism, fonts, tokens)
 │   │   ├── layout.tsx           # Root layout with Google Fonts
-│   │   └── page.tsx             # Main entry + dynamic code splitting
+│   │   └── page.tsx             # Main entry + 31 mode routing
 │   ├── components/
-│   │   ├── SankalpBriefMode.tsx # Executive dashboard (36-state table)
-│   │   ├── SankalpVisionMode.tsx # 3D map host + hover tooltip
-│   │   ├── SankalpHeader31.tsx  # Top navigation + language selector
+│   │   ├── SankalpBriefMode.tsx # Executive dashboard — 36 state table
+│   │   ├── SankalpVisionMode.tsx # 3D India map host + hover tooltips
+│   │   ├── SankalpHeader31.tsx  # Navigation + language selector
 │   │   ├── BharatDarshanMode.tsx # State/GST/Network explorer
 │   │   ├── spatial/
-│   │   │   ├── India3DMap.tsx   # ⭐ 3D India map (ExtrudeGeometry)
-│   │   │   ├── KpiPillars.tsx   # Floating KPI overlay
-│   │   │   ├── AiSwaram.tsx     # AI assistant panel
-│   │   │   └── DhyanMode.tsx    # Focus/meditation mode
-│   │   ├── modes/               # 31 specialized mode components
-│   │   └── ui/
-│   │       └── CountUp.tsx      # Animated number counter
+│   │   │   ├── India3DMap.tsx   # ⭐ 3D map — extruded state polygons
+│   │   │   └── KpiPillars.tsx   # Floating KPI overlay
+│   │   └── modes/               # 31 specialized analytics mode views
 │   ├── engine/
-│   │   ├── SankalpEngine.ts     # Three.js scene, camera, bloom, OrbitControls
-│   │   └── ParticleSystem.ts    # Background star field
-│   ├── lib/
-│   │   ├── indianStates.ts      # ⭐ All 36 states/UTs full dataset
-│   │   ├── indiaMapData.ts      # ⭐ State polygon outlines + projection
-│   │   └── translations.ts      # 6-language i18n strings
-│   └── types/
-│       ├── sankalp.ts           # Core types
-│       └── sankalp31.ts         # 31 mode type definitions
+│   │   └── SankalpEngine.ts     # Three.js scene, camera, bloom, controls
+│   ├── hooks/
+│   │   └── useLiveSales.ts      # WebSocket live-sales feed with auto-reconnect
+│   └── lib/
+│       ├── api.ts               # Backend client (timeouts + Zod validation)
+│       ├── indianStates.ts      # All 36 states + UTs full dataset
+│       ├── indiaMapData.ts      # State polygon outlines + projection math
+│       └── translations.ts      # 6-language i18n (EN/HI/GU/MR/BN/TA)
 ├── backend/
-│   ├── src/
-│   │   └── server.ts            # Express + WebSocket server
-│   └── prisma/
-│       └── schema.prisma        # DB schema with indexes
-├── docker-compose.yml           # 3-service orchestration
-├── Dockerfile                   # Frontend build
-├── backend/Dockerfile           # Backend build
-└── README.md
+│   ├── src/server.ts            # Express + WebSocket API server
+│   ├── src/routes/analytics/    # GST & regional analytics routers
+│   ├── src/prisma/seed.ts       # Sample sales ledger seeder
+│   └── prisma/schema.prisma     # PostgreSQL schema with indexes
+├── docker-compose.yml           # ← Start everything with one command
+├── Dockerfile                   # Frontend container
+└── backend/Dockerfile           # Backend container
 ```
 
 ---
 
-## Running Locally
+## 🛠️ Tech Stack
 
-### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) ≥ 24
-- Git
-
-### Quick Start
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/YOUR_USERNAME/sankalp.git
-cd sankalp
-
-# 2. Start all services (frontend + backend + postgres)
-docker compose up --build
-
-# 3. Open in browser
-open http://localhost:3000
-```
-
-> **First run** takes ~2 minutes to build. Subsequent starts are instant (cached layers).
-
-### Services
-
-| Service | URL | Description |
-|---|---|---|
-| Frontend | http://localhost:3000 | Next.js app |
-| Backend API | http://localhost:4001 | Express REST + WebSocket |
-| Health Check | http://localhost:4001/health | Service status |
-| State Leaderboard | http://localhost:4001/api/states/leaderboard | JSON |
-| KPI Summary | http://localhost:4001/api/kpi/summary | JSON |
-| GST Analytics | http://localhost:4001/api/gst/analytics | JSON |
-| WebSocket | ws://localhost:4001 | Live sale events |
-
-### Development (without Docker)
-
-```bash
-# Frontend
-npm install
-npm run dev        # → http://localhost:3000
-
-# Backend (separate terminal)
-cd backend
-npm install
-npx prisma generate
-npm run dev        # → http://localhost:4001
-```
-
----
-
-## API Reference
-
-### `GET /api/kpi/summary`
-Returns top-level financial KPIs for the current fiscal year.
-
-```json
-{
-  "revenue": 12847,
-  "profit": 3421,
-  "customers": 1284739,
-  "digitalPct": 68,
-  "upiDaily": 842
-}
-```
-
-### `GET /api/states/leaderboard`
-Returns top states ranked by revenue.
-
-```json
-[
-  { "state": "Maharashtra", "code": "MH", "revenueCr": 3247, "growth": 18.2, "share": 28 },
-  { "state": "Gujarat",     "code": "GJ", "revenueCr": 2841, "growth": 15.4, "share": 24 }
-]
-```
-
-### `GET /api/gst/analytics`
-Returns GST compliance data and ITC summary.
-
-### `WebSocket ws://localhost:4001`
-Streams `LIVE_SALE` events every 2 seconds:
-```json
-{
-  "type": "LIVE_SALE",
-  "data": {
-    "amount": 12450,
-    "state": "Maharashtra",
-    "city": "Mumbai",
-    "product": "FMCG Premium",
-    "timestamp": "2024-10-15T14:23:11Z"
-  }
-}
-```
-
----
-
-## State Data Coverage
-
-| Metric | Coverage |
+| Layer | Technology |
 |---|---|
-| States | 28 (all) |
-| Union Territories | 8 (all) |
-| Data fields per state | Revenue, Growth YoY, EBITDA Margin, GST Filing Rate, Active Retailers, UPI Share, Lat/Lng, Hindi Name, Top City, Top Product, Growth Band |
-| Growth bands | HIGH_GROWTH · OPTIMAL · MONITOR · RECOVERY |
-| Tier-1 cities | 8 (with live telemetry) |
-| Tier-2 cities | 6 |
+| **Frontend** | Next.js 14 (App Router), React 18, TypeScript 5.5 |
+| **3D Engine** | Three.js r166, ExtrudeGeometry, UnrealBloom post-processing |
+| **Animation** | Framer Motion 11 |
+| **Styling** | Tailwind CSS 3.4 + Custom CSS design tokens |
+| **Fonts** | Sora (display) · Inter (body) · JetBrains Mono (data) · Noto Sans Devanagari |
+| **Backend** | Express 4, Node.js 18, WebSocket (ws) |
+| **Database** | PostgreSQL 16, Prisma ORM 5 |
+| **Security** | Helmet.js, express-rate-limit |
+| **Infrastructure** | Docker Compose (3 containers) |
 
 ---
 
-## Environment Variables
+## 🗺️ 3D India Map Features
 
-Create `.env` in the `backend/` directory:
+- **Real geographic outlines** for all 28 states + 8 Union Territories
+- **Revenue-proportional tower heights** — Maharashtra towers above smaller states
+- **Growth band coloring**: 🟢 High Growth · 🔵 Optimal · 🟡 Monitor · 🔴 Recovery
+- **8 Tier-1 city nodes** with halo rings and vertical connection lines
+- **Bezier arcs** between major commercial hubs (Mumbai ↔ Delhi ↔ Bengaluru etc.)
+- **Hover tooltip** showing 6 KPIs per state (Revenue, Growth, EBITDA, GST, UPI, Retailers)
+- Isometric camera with **drag / pan / zoom** controls
 
-```env
-DATABASE_URL="postgresql://sankalp:sankalp_pass@localhost:5432/sankalp_db"
-PORT=4001
-NODE_ENV=development
+---
+
+## 📊 State Data Coverage
+
+All **36 states and Union Territories** with:
+
+| Field | Example |
+|---|---|
+| Revenue (FY 24-25) | ₹3,247 Cr |
+| YoY Growth | +18.2% |
+| EBITDA Margin | 29.4% |
+| GST Filing Rate | 97.2% |
+| Active Retailers | 42,800 |
+| UPI Share | 74% |
+| Top City | Mumbai |
+| Top Product | FMCG Premium |
+| Hindi Name | महाराष्ट्र |
+| Growth Band | HIGH_GROWTH |
+
+---
+
+## 🌐 API Reference
+
+All API endpoints are available at `http://localhost:4001` when running locally.
+
+| Endpoint | Description |
+|---|---|
+| `GET /health` | Service health, database status, live client count |
+| `GET /api/kpi/summary` | Top-level KPIs (revenue, profit, customers) |
+| `GET /api/states/leaderboard` | Top states ranked by revenue |
+| `GET /api/gst/analytics` | GST compliance and ITC data |
+| `GET /api/gst/summary` | GST slab breakdown and filing status |
+| `GET /api/regional/states` | State-wise performance |
+| `GET /api/sales/by-state` | Seeded sales aggregated per state (from PostgreSQL) |
+| `POST /api/sync/tally` | Tally Prime / GSTN sync (used by the Tally Sync button) |
+| `WS  ws://localhost:4001` | Live sale event stream (shown on the Brief page) |
+
+### Configuration
+
+| Variable | Where | Default | Purpose |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_URL` | frontend (build arg) | `http://localhost:4001` | Backend REST base URL |
+| `NEXT_PUBLIC_WS_URL` | frontend (build arg) | `ws://localhost:4001` | Live sales WebSocket URL |
+| `CORS_ORIGIN` | backend | `*` (compose: `http://localhost:3000`) | Comma-separated allowed origins |
+| `DATABASE_URL` | backend | set in compose | PostgreSQL connection string |
+
+When deploying, set the two `NEXT_PUBLIC_*` values to your public backend URL and `CORS_ORIGIN` to your frontend URL.
+
+### Tips
+
+- Every mode has its own URL (e.g. `http://localhost:3000/#gst_command_center`), so refresh, back/forward and shared links keep your place.
+- In the 3D view press **D** for Dhyan focus mode; in Boardroom use **← →** and **Esc**.
+
+---
+
+## ❓ Troubleshooting
+
+**Problem: `docker compose` command not found**
+```bash
+# Try with a hyphen:
+docker-compose up --build
 ```
 
-For Docker Compose, these are already configured in `docker-compose.yml`.
+**Problem: Port 3000 already in use**
+```bash
+# Find and stop what's using port 3000:
+lsof -ti:3000 | xargs kill -9
+# Then restart:
+docker compose up
+```
+
+**Problem: Build fails / out of memory**  
+Open Docker Desktop → Settings → Resources → increase RAM to at least **4 GB**
+
+**Problem: App loads but 3D map is black**  
+Your browser may not support WebGL. Try Chrome or Edge (latest version).
+
+**Problem: `git clone` fails**  
+Make sure Git is installed: https://git-scm.com/downloads
 
 ---
 
-## Contributing
+## 🤝 Contributing
 
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feature/amazing-mode`
-3. Commit your changes: `git commit -m 'feat: add constituency analytics mode'`
-4. Push to the branch: `git push origin feature/amazing-mode`
-5. Open a Pull Request
-
-### Commit Convention
-This project follows [Conventional Commits](https://www.conventionalcommits.org/):
-- `feat:` new feature
-- `fix:` bug fix
-- `refactor:` code refactor
-- `style:` UI/CSS changes
-- `docs:` documentation
-- `chore:` build/config changes
+1. Fork this repo on GitHub
+2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/sankalp.git`
+3. Create a branch: `git checkout -b feature/your-feature`
+4. Make changes and commit: `git commit -m "feat: describe your change"`
+5. Push: `git push origin feature/your-feature`
+6. Open a Pull Request on GitHub
 
 ---
 
-## Roadmap
+## 📄 License
 
-- [ ] Real SAP/Tally ERP data connector
-- [ ] Mobile-responsive layout (React Native companion app)
-- [ ] AI Sahayak — Gemini-powered conversational analytics
-- [ ] Constituency-level district drilling
-- [ ] Offline PWA mode with service worker caching
-- [ ] Multi-tenant SaaS with company onboarding
-- [ ] Export to PDF/Excel (boardroom reports)
-- [ ] WhatsApp Business API alerts integration
-
----
-
-## License
-
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License — free to use, modify, and distribute.
 
 ---
 
@@ -329,5 +348,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 **Built with ❤️ for Bharat 🇮🇳**
 
 _SANKALP — सं​कल्प — The resolve to build India's enterprise future_
+
+⭐ **Star this repo** if you found it useful!
 
 </div>
