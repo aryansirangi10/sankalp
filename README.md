@@ -236,13 +236,21 @@ sankalp/
 
 ## 🗺️ 3D India Map Features
 
-- **Real geographic outlines** for all 28 states + 8 Union Territories
-- **Revenue-proportional tower heights** — Maharashtra towers above smaller states
-- **Growth band coloring**: 🟢 High Growth · 🔵 Optimal · 🟡 Monitor · 🔴 Recovery
-- **8 Tier-1 city nodes** with halo rings and vertical connection lines
-- **Bezier arcs** between major commercial hubs (Mumbai ↔ Delhi ↔ Bengaluru etc.)
-- **Hover tooltip** showing 6 KPIs per state (Revenue, Growth, EBITDA, GST, UPI, Retailers)
-- Isometric camera with **drag / pan / zoom** controls
+- **Real state boundaries** for all 28 states + 8 Union Territories (DataMeet data, Survey of India boundaries)
+- **Metric switcher** — Revenue, YoY growth, GST filing, UPI share or Growth band; towers re-animate to the new metric
+- **Click a state** to fly the camera to it and open its KPI panel; **hover** for a tooltip that follows the cursor
+- **Live sales beams** — every sale from the WebSocket stream fires a light beam and ripple at its city
+- **Trade arcs** between Tier-1 hubs with travelling particles, labelled city nodes, starfield and bloom
+- Intro camera fly-in, **Reset view**, drag / pan / zoom, and **D** for Dhyan focus mode
+
+## ✨ App Features
+
+- **⌘K / Ctrl+K command palette** — jump to any of the 31 modes or 36 states/UTs
+- **State profile drawer** — click a state anywhere (leaderboard, charts, 3D map, palette) for its monthly trend vs last year and KPIs vs the national average
+- **Interactive charts** on every mode — area, bar, donut, gauges and ranked bars with hover tooltips and a data-table view
+- **Yugantar what-if simulator** with scenario presets and a live monthly projection
+- **Live sales feed**, Tally sync, CSV export and WhatsApp share
+- Self-hosted fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono, Noto Sans for Devanagari/Gujarati/Bengali/Tamil), animated page transitions and reduced-motion support
 
 ---
 
@@ -336,6 +344,10 @@ Make sure Git is installed: https://git-scm.com/downloads
 6. Open a Pull Request on GitHub
 
 ---
+
+## 🙏 Data Credits
+
+India state boundaries: [DataMeet India community](https://github.com/datameet/maps) (`States/Admin2`), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified with mapshaper and stored in `src/lib/geo/indiaStates.json`.
 
 ## 📄 License
 

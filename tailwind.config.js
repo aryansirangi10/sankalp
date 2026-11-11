@@ -31,11 +31,11 @@ module.exports = {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        display: ['Sora', 'Inter', 'sans-serif'],
-        heading: ['Sora', 'Inter', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace'],
-        hindi: ['"Noto Sans Devanagari"', 'sans-serif'],
+        sans: ['var(--font-sans-stack)'],
+        display: ['var(--font-display-stack)'],
+        heading: ['var(--font-display-stack)'],
+        mono: ['var(--font-mono-stack)'],
+        hindi: ['var(--font-hindi)', 'sans-serif'],
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',

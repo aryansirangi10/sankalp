@@ -25,11 +25,14 @@ export const CountUp = memo(function CountUp({
   decimals = 0,
 }: CountUpProps) {
   const ref = useRef<HTMLSpanElement>(null);
+  // Last displayed value, so a changed `end` animates from where the number is now (not from 0)
+  const current = useRef(0);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const render = (n: number) => {
+      current.current = n;
       el.textContent = `${prefix}${format(n, decimals)}${suffix}`;
     };
 
@@ -39,11 +42,12 @@ export const CountUp = memo(function CountUp({
     }
 
     let animId: number;
+    const from = current.current;
     const startTime = performance.now();
     const tick = (now: number) => {
       const progress = Math.min(1, (now - startTime) / (duration * 1000));
       const eased = 1 - Math.pow(1 - progress, 3); // easeOutCubic
-      render(progress < 1 ? end * eased : end);
+      render(progress < 1 ? from + (end - from) * eased : end);
       if (progress < 1) animId = requestAnimationFrame(tick);
     };
     animId = requestAnimationFrame(tick);

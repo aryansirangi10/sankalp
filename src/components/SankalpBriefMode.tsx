@@ -6,26 +6,32 @@ import { CountUp } from './ui/CountUp';
 import { IndianLanguage } from '../types/sankalp31';
 import { t } from '../lib/translations';
 import { ALL_INDIA_STATES, GROWTH_COLORS, GrowthBand, StateData } from '../lib/indianStates';
+import { INDIAN_FY_MONTHS } from '../lib/indianFormatters';
+import { formatCrCompact, formatINRCompact } from '../lib/indianFormatters';
+import { stateMonthlyRevenue, sparkSeries } from '../lib/series';
 import { useLiveSales } from '../hooks/useLiveSales';
-import { Sparkles, ArrowUpRight, CheckCircle2, Move3d, Search, TrendingUp, TrendingDown, Minus, Radio } from 'lucide-react';
+import { useAppActions } from '../lib/appActions';
+import { AreaChart, Sparkline, SERIES } from './charts/Charts';
+import { ChartCard } from './charts/ChartCard';
+import { Sparkles, ArrowUpRight, Move3d, Search, TrendingUp, TrendingDown, Minus, Radio, ChevronRight } from 'lucide-react';
 
 interface SankalpBriefModeProps {
   onNavigateTo3D: () => void;
   language?: IndianLanguage;
 }
 
-const BAND_LABELS: Record<GrowthBand, string> = {
-  HIGH_GROWTH: 'HIGH GROWTH',
-  OPTIMAL: 'OPTIMAL',
-  MONITOR: 'MONITOR',
-  RECOVERY: 'RECOVERY',
-};
-
 const BAND_ICONS: Record<GrowthBand, React.ReactNode> = {
   HIGH_GROWTH: <TrendingUp  className="w-3 h-3" />,
   OPTIMAL:     <ArrowUpRight className="w-3 h-3" />,
   MONITOR:     <Minus        className="w-3 h-3" />,
   RECOVERY:    <TrendingDown className="w-3 h-3" />,
+};
+
+const BAND_LABELS: Record<GrowthBand, string> = {
+  HIGH_GROWTH: 'High growth',
+  OPTIMAL: 'Optimal',
+  MONITOR: 'Monitor',
+  RECOVERY: 'Recovery',
 };
 
 // Static dataset → compute once at module load, not on every render
@@ -41,14 +47,17 @@ const SEARCH_INDEX = new Map(
   ALL_INDIA_STATES.map((s) => [s.code, `${s.name} ${s.topCity}`.toLowerCase() + ' ' + s.nameHi])
 );
 
-const MONTHLY_REVENUE = [
-  { m: 'Apr', r: 72 }, { m: 'May', r: 75 }, { m: 'Jun', r: 79 }, { m: 'Jul', r: 77 },
-  { m: 'Aug', r: 83 }, { m: 'Sep', r: 88 }, { m: 'Oct', r: 100, label: 'Diwali' }, { m: 'Nov', r: 92 },
-  { m: 'Dec', r: 86 }, { m: 'Jan', r: 84 }, { m: 'Feb', r: 90 }, { m: 'Mar', r: 98, label: 'Holi' },
-];
+// National monthly revenue = sum of the per-state series; last year back-computed from 12.5% YoY growth
+const MONTHLY = INDIAN_FY_MONTHS.map((_, i) => Math.round(ALL_INDIA_STATES.reduce((sum, s) => sum + stateMonthlyRevenue(s)[i].value, 0)));
+const MONTHLY_PREV = MONTHLY.map((v, i) => Math.round(v / (1.125 + ((i * 7) % 5) * 0.004)));
 
-const kpiContainer = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.06 } } };
-const kpiItem      = { hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0, transition: { duration: 0.35 } } };
+const kpiContainer = { hidden: {}, visible: { transition: { staggerChildren: 0.06 } } };
+const kpiItem      = { hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } } };
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Suprabhat' : h < 17 ? 'Namaskar' : 'Shubh sandhya';
+}
 
 /** Typewriter isolated in its own component so each tick re-renders only this text. */
 const TypewriterText = memo(function TypewriterText({ text }: { text: string }) {
@@ -70,9 +79,7 @@ const TypewriterText = memo(function TypewriterText({ text }: { text: string }) 
   }, [text]);
 
   return (
-    <p className="text-[15px] leading-relaxed text-white/90 font-medium tracking-wide min-h-[48px]"
-       style={{ fontFamily: 'var(--font-hindi)' }}
-       aria-label={text}>
+    <p className="text-[16px] sm:text-[17px] leading-relaxed text-white/90 font-medium min-h-[52px]" aria-label={text}>
       &ldquo;{text.slice(0, typedIdx)}&rdquo;
       {typedIdx < text.length && (
         <span className="inline-block w-[2px] h-4 bg-[#FF6B35] ml-1 align-middle animate-pulse" />
@@ -84,11 +91,12 @@ const TypewriterText = memo(function TypewriterText({ text }: { text: string }) 
 /** Real-time sales from the backend WebSocket stream. */
 const LiveSalesFeed = memo(function LiveSalesFeed({ language }: { language: IndianLanguage }) {
   const { sales, status } = useLiveSales();
+  const total = sales.reduce((s, x) => s + x.amountINR, 0);
 
   return (
-    <div className="glass-card p-5 flex flex-col gap-3">
+    <div className="glass-card no-lift p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="font-display font-bold text-white text-base flex items-center gap-2">
+        <h3 className="font-display font-bold text-white text-[15px] flex items-center gap-2">
           <Radio className="w-4 h-4 text-[#FF6B35]" /> {t('liveSales', language)}
         </h3>
         {status === 'live' ? (
@@ -97,16 +105,22 @@ const LiveSalesFeed = memo(function LiveSalesFeed({ language }: { language: Indi
           <span className="badge-warning">{t(status === 'connecting' ? 'liveConnecting' : 'liveOffline', language)}</span>
         )}
       </div>
-      <ul className="flex flex-col gap-1.5 min-h-[180px]" aria-live="polite">
+      {sales.length > 0 && (
+        <p className="text-[11.5px] text-white/45">
+          Last {sales.length} orders · <span className="text-white/80 font-mono">{formatINRCompact(total)}</span>
+        </p>
+      )}
+      <ul className="flex flex-col gap-1.5 min-h-[200px]" aria-live="polite">
         {sales.map((sale) => (
-          <li key={sale.timestamp} className="state-row row-enter flex items-center justify-between text-[11px] font-mono">
+          <li key={sale.timestamp} className="state-row row-flash grid grid-cols-[1fr_auto] gap-x-3 text-[12px]">
             <span className="text-white font-semibold">{sale.city}</span>
-            <span className="text-white/40">{sale.paymentMethod.replace(/_/g, ' ')} · GST {sale.gstRate}</span>
-            <span className="text-[#FF6B35] font-bold">₹{sale.amountINR.toLocaleString('en-IN')}</span>
+            <span className="text-[#FF8C5A] font-bold font-mono text-right">₹{sale.amountINR.toLocaleString('en-IN')}</span>
+            <span className="text-white/40 text-[10.5px]">{sale.paymentMethod.replace(/_/g, ' ')} · GST {sale.gstRate}</span>
+            <span className="text-white/35 text-[10.5px] font-mono text-right">{new Date(sale.timestamp).toLocaleTimeString('en-IN')}</span>
           </li>
         ))}
         {sales.length === 0 && (
-          <li className="text-center py-8 text-white/30 text-xs font-mono">
+          <li className="text-center py-10 text-white/30 text-xs font-mono">
             {status === 'offline' ? 'Start the backend (port 4001) to stream live sales.' : 'Waiting for first transaction…'}
           </li>
         )}
@@ -115,45 +129,46 @@ const LiveSalesFeed = memo(function LiveSalesFeed({ language }: { language: Indi
   );
 });
 
-const StateRow = memo(function StateRow({ st, rank }: { st: StateData; rank: number }) {
+const StateRow = memo(function StateRow({ st, rank, onOpen }: { st: StateData; rank: number; onOpen: (code: string) => void }) {
   const colors = GROWTH_COLORS[st.growthBand];
   return (
-    <div className="state-row row-enter grid grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-2 items-center text-[11px]">
+    <button
+      onClick={() => onOpen(st.code)}
+      className="state-row row-enter group w-full text-left grid grid-cols-[2fr_1fr_1fr_1fr_1fr_16px] gap-2 items-center text-[11px] cursor-pointer"
+      aria-label={`${st.name}: open details`}
+    >
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-[9px] font-mono text-white/30 w-4 shrink-0">{rank}</span>
+        <span className="text-[10px] font-mono text-white/30 w-5 shrink-0">{rank}</span>
         <div className="min-w-0">
-          <p className="font-semibold text-white truncate text-xs">{st.name}</p>
-          <p className="text-[9px] text-white/35 font-mono flex items-center gap-1">
+          <p className="font-semibold text-white truncate text-[12.5px]">{st.name}</p>
+          <p className="text-[10px] text-white/35 flex items-center gap-1">
             {st.topCity}
-            {st.isUT && <span className="text-[8px] text-violet-400">[UT]</span>}
+            {st.isUT && <span className="text-[9px] text-violet-300">UT</span>}
           </p>
         </div>
       </div>
 
       <div className="text-right">
-        <p className="font-mono font-semibold text-[#FF6B35] text-xs">
-          ₹{st.revenueCr >= 1000 ? (st.revenueCr / 1000).toFixed(1) + 'K' : st.revenueCr.toFixed(0)} Cr
-        </p>
-        <p className="text-[8px] text-white/30 font-mono truncate">{st.topProduct}</p>
+        <p className="font-mono font-semibold text-[#FF8C5A] text-[12px]">{formatCrCompact(st.revenueCr)}</p>
+        <p className="text-[9px] text-white/30 truncate">{st.topProduct}</p>
       </div>
 
       <div className="text-right">
-        <span className="font-mono text-xs" style={{ color: colors.text }}>+{st.growthYoY}%</span>
-        <div className="flex items-center gap-0.5 justify-end mt-0.5 text-[8px] font-mono" style={{ color: colors.text }}>
-          {BAND_ICONS[st.growthBand]}
+        <span className="font-mono text-[12px] text-white/85">+{st.growthYoY}%</span>
+        <div className="flex items-center gap-1 justify-end mt-0.5 text-[9px]" style={{ color: colors.text }}>
+          {BAND_ICONS[st.growthBand]} <span className="hidden xl:inline">{BAND_LABELS[st.growthBand]}</span>
         </div>
       </div>
 
-      <div className="text-right font-mono text-[11px] text-white/60">{st.gstFilingRate}%</div>
-
-      <div className="text-right">
-        <span className="font-mono text-[11px] text-cyan-400">{st.upiSharePct}%</span>
-      </div>
-    </div>
+      <div className="text-right font-mono text-[11.5px] text-white/60">{st.gstFilingRate}%</div>
+      <div className="text-right font-mono text-[11.5px] text-white/60">{st.upiSharePct}%</div>
+      <ChevronRight className="w-3.5 h-3.5 text-white/20 group-hover:text-[#FF8C5A] group-hover:translate-x-0.5 transition-all" />
+    </button>
   );
 });
 
 export function SankalpBriefMode({ onNavigateTo3D, language = 'EN' }: SankalpBriefModeProps) {
+  const { openState } = useAppActions();
   const [searchQ, setSearchQ]       = useState('');
   const [filterBand, setFilterBand] = useState<GrowthBand | 'ALL'>('ALL');
   const [sortBy, setSortBy]         = useState<'revenue' | 'growth'>('revenue');
@@ -171,22 +186,41 @@ export function SankalpBriefMode({ onNavigateTo3D, language = 'EN' }: SankalpBri
     return list;
   }, [deferredQuery, filterBand, sortBy, showUT]);
 
+  const kpis = [
+    { label: t('totalRevenue', language),    end: 12847, prefix: '₹', suffix: ' Cr', change: '+12.5%', sub: 'Target ₹12,000 Cr', spark: MONTHLY },
+    { label: t('ebitdaMargin', language),    end: 3421, prefix: '₹', suffix: ' Cr', change: '+18.3%', sub: 'Margin 26.6%', spark: sparkSeries('ebitda', 3421) },
+    { label: t('activeCustomers', language), end: 12.8, suffix: ' L', decimals: 1, change: '+22.1%', sub: '12,84,739 customers', spark: sparkSeries('cust', 12.8) },
+    { label: t('digitalPayments', language), end: 68, suffix: '%', change: '+9 pts', sub: 'UPI ₹842 Cr/day', spark: sparkSeries('dig', 68, 12, 0.04) },
+    { label: 'High-growth states',           end: TOTALS.highGrowth, change: `of ${ALL_INDIA_STATES.length}`, sub: `${TOTALS.states} states · ${TOTALS.uts} UTs` },
+    { label: 'Avg GST compliance',           end: TOTALS.avgGst, suffix: '%', decimals: 1, change: 'Live', sub: `${TOTALS.totalRetailers.toLocaleString('en-IN')} retailers` },
+  ];
+
   return (
-    <div className="min-h-[calc(100vh-60px)] bg-transparent text-white pb-12 max-w-[1700px] mx-auto px-4 sm:px-6 pt-6 space-y-6 relative z-10">
+    <div className="min-h-[calc(100vh-108px)] text-white pb-12 max-w-[1700px] mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+      {/* ── GREETING ─────────────────────────────────────────────────────────── */}
+      <motion.header initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-label text-[#FF8C5A]">Executive brief · FY 2024-25 Q4</p>
+          <h1 className="font-display text-3xl sm:text-[2.6rem] font-extrabold tracking-tight mt-1.5">
+            {greeting()}, <span className="text-gradient">here&apos;s Bharat today.</span>
+          </h1>
+        </div>
+        <p className="text-[12px] text-white/45 font-mono">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      </motion.header>
 
       {/* ── HERO ROW ─────────────────────────────────────────────────────────── */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-
-        {/* AI Brief Card */}
-        <div className="lg:col-span-8 glass-card p-5 sm:p-6 border-l-[3px] border-l-[#FF6B35] flex flex-col gap-4">
+        <div className="lg:col-span-8 glass-card no-lift border-animated p-5 sm:p-6 flex flex-col gap-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#FF6B35] to-[#8B5CF6] flex items-center justify-center shrink-0">
-                <Sparkles className="w-3.5 h-3.5 text-white" />
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#FF6B35] to-[#8B5CF6] flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(255,107,53,0.4)]">
+                <Sparkles className="w-4 h-4 text-white" />
               </div>
               <div>
-                <p className="text-[10px] text-label">{t('aiSummaryTitle', language)}</p>
-                <p className="font-display font-semibold text-white text-sm leading-tight">AI Sahayak — FY 2024-25 Q4</p>
+                <p className="text-label">{t('aiSummaryTitle', language)}</p>
+                <p className="font-display font-semibold text-white text-sm leading-tight">AI Sahayak — quarter summary</p>
               </div>
             </div>
             <div className="badge-success">
@@ -198,7 +232,7 @@ export function SankalpBriefMode({ onNavigateTo3D, language = 'EN' }: SankalpBri
           <TypewriterText text={t('aiSummaryText', language)} />
 
           <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-mono-sm text-white/40">Audited • 36 States/UTs Online • WebSocket Live</span>
+            <span className="text-mono-sm text-white/40">Audited · {ALL_INDIA_STATES.length} States/UTs online · Live telemetry</span>
             <button onClick={onNavigateTo3D} className="btn-primary text-xs" aria-label={t('explore3D', language)}>
               <Move3d className="w-3.5 h-3.5" />
               {t('explore3D', language)}
@@ -207,159 +241,139 @@ export function SankalpBriefMode({ onNavigateTo3D, language = 'EN' }: SankalpBri
         </div>
 
         {/* 3D Preview Card */}
-        <div className="lg:col-span-4 glass-card p-5 h-[200px] lg:h-auto flex flex-col justify-between items-center text-center sankalp-3d-preview relative overflow-hidden">
-          {/* Animated background glow */}
-          <div className="absolute inset-0 bg-gradient-radial from-violet-900/30 via-transparent to-transparent pointer-events-none" />
-
-          <p className="text-label relative z-10">3D SPATIAL COMMAND</p>
-
-          <div className="relative z-10 flex flex-col items-center gap-2">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FF6B35]/30 to-[#8B5CF6]/30 border border-white/10 flex items-center justify-center">
-              <Move3d className="w-7 h-7 text-white/80" />
-            </div>
-            <p className="text-xs text-white/60 max-w-[160px]">
-              36 State Towers · Real Lat/Lng · 4 Orbit Rings · City Arcs
-            </p>
+        <button
+          onClick={onNavigateTo3D}
+          className="lg:col-span-4 glass-card p-5 min-h-[200px] flex flex-col justify-between text-left sankalp-3d-preview relative overflow-hidden group"
+        >
+          <svg viewBox="0 0 200 200" className="absolute -right-6 -bottom-8 w-56 h-56 opacity-40 group-hover:opacity-70 transition-opacity duration-500 animate-[spin_60s_linear_infinite]" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, i) => {
+              const a = (i * Math.PI) / 12;
+              return <line key={i} x1={100 + Math.cos(a) * 18} y1={100 + Math.sin(a) * 18} x2={100 + Math.cos(a) * 90} y2={100 + Math.sin(a) * 90} stroke="#FF8C5A" strokeWidth="1" />;
+            })}
+            <circle cx="100" cy="100" r="90" fill="none" stroke="#FF8C5A" strokeWidth="1.5" />
+            <circle cx="100" cy="100" r="18" fill="none" stroke="#FF8C5A" strokeWidth="1.5" />
+          </svg>
+          <p className="text-label relative">3D spatial command</p>
+          <div className="relative">
+            <p className="font-display text-2xl font-bold text-white leading-tight">India in 3D</p>
+            <p className="text-[12px] text-white/55 mt-1 max-w-[220px]">Real state boundaries, revenue towers, live sales beams and trade arcs.</p>
           </div>
-
-          <button onClick={onNavigateTo3D} className="btn-primary text-xs relative z-10">
-            Launch 3D View →
-          </button>
-        </div>
+          <span className="relative inline-flex items-center gap-1 text-[13px] font-bold text-[#FF8C5A]">
+            Launch 3D view <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          </span>
+        </button>
       </section>
 
       {/* ── KPI TILES ──────────────────────────────────────────────────────────── */}
       <motion.section variants={kpiContainer} initial="hidden" animate="visible"
         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        {[
-          { label: t('totalRevenue', language),    value: <><CountUp end={12847} prefix="₹" /> Cr</>,   change: '+12.5%', badge: 'badge-success', icon: <ArrowUpRight className="w-3 h-3" />, sub: 'Target: ₹12,000 Cr' },
-          { label: t('ebitdaMargin', language),    value: <><CountUp end={3421} prefix="₹" /> Cr</>,    change: '+18.3%', badge: 'badge-success', icon: <ArrowUpRight className="w-3 h-3" />, sub: 'Margin: 26.6%' },
-          { label: t('activeCustomers', language), value: <><CountUp end={12.8} decimals={1} /> L</>,            change: '+22.1%', badge: 'badge-success', icon: <ArrowUpRight className="w-3 h-3" />, sub: '28 Online Now' },
-          { label: t('digitalPayments', language), value: <><CountUp end={68} />%</>,                   change: '+42%',   badge: 'badge-success', icon: <CheckCircle2 className="w-3 h-3" />, sub: 'UPI: ₹842 Cr/day' },
-          { label: 'HIGH GROWTH STATES',           value: <CountUp end={TOTALS.highGrowth} />,          change: `${ALL_INDIA_STATES.length} total`, badge: 'badge-info',    icon: <TrendingUp className="w-3 h-3" />,   sub: `${TOTALS.states} States, ${TOTALS.uts} UTs` },
-          { label: 'AVG GST COMPLIANCE',           value: <><CountUp end={TOTALS.avgGst} decimals={1} />%</>, change: 'Live', badge: 'badge-success', icon: <CheckCircle2 className="w-3 h-3" />, sub: `${TOTALS.totalRetailers.toLocaleString('en-IN')} Retailers` },
-        ].map((kpi, i) => (
-          <motion.div key={i} variants={kpiItem}
-            className="glass-card p-4 flex flex-col gap-2 group cursor-default">
-            <div className="flex items-center justify-between">
-              <span className="text-label">{kpi.label}</span>
-              <span className={kpi.badge + ' flex items-center gap-1'}>
-                {kpi.icon} {kpi.change}
-              </span>
+        {kpis.map((kpi, i) => (
+          <motion.div key={kpi.label} variants={kpiItem} className="glass-card p-4 flex flex-col gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-label leading-snug">{kpi.label}</span>
+              <span className="badge-success shrink-0">{kpi.change}</span>
             </div>
-            <div className="text-kpi-value text-white">{kpi.value}</div>
-            <p className="text-mono-sm text-white/40">{kpi.sub}</p>
-            <div className="progress-track mt-1">
-              <div className="progress-fill" style={{ width: `${65 + i * 5}%` }} />
+            <div className="text-kpi-value text-white">
+              <CountUp end={kpi.end} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.decimals} />
             </div>
+            {kpi.spark ? <Sparkline values={kpi.spark} color={SERIES[i % SERIES.length]} height={28} /> : <div className="h-[28px]" />}
+            <p className="text-[11px] text-white/40">{kpi.sub}</p>
           </motion.div>
         ))}
       </motion.section>
 
       {/* ── REVENUE CHART + STATE TABLE ────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-
         <div className="lg:col-span-2 flex flex-col gap-5">
-        {/* Revenue Chart */}
-        <div className="glass-card p-5 flex flex-col gap-4">
-          <div>
-            <h3 className="font-display font-bold text-white text-base">FY 2024-25 Monthly Revenue</h3>
-            <p className="text-mono-sm text-white/40 mt-0.5">Indian Fiscal Year — April → March</p>
-          </div>
-          <div className="flex items-end gap-1.5 h-40 border-b border-white/5 pt-3">
-            {MONTHLY_REVENUE.map((bar) => (
-              <div key={bar.m} className="flex-1 flex flex-col items-center gap-0.5 h-full justify-end group">
-                {bar.label && (
-                  <span className="text-[8px] font-mono text-amber-400 font-bold leading-none">{bar.label}</span>
-                )}
-                <div
-                  style={{ height: `${bar.r}%` }}
-                  className={`w-full rounded-t-sm transition-all duration-300 ${
-                    bar.label
-                      ? 'bg-gradient-to-t from-amber-600 to-amber-300 shadow-lg shadow-amber-500/30'
-                      : 'bg-[#FF6B35]/40 group-hover:bg-[#FF6B35]/70'
-                  }`}
-                />
-                <span className="text-[9px] text-white/30 font-mono">{bar.m}</span>
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-4 text-[10px] font-mono text-white/40">
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-amber-400 inline-block" /> Festival Peaks</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-[#FF6B35]/70 inline-block" /> Monthly Revenue</span>
-          </div>
-        </div>
+          <ChartCard
+            title="Monthly revenue — FY25 vs FY24"
+            subtitle="₹ Crore · Indian fiscal year, April → March"
+            table={{ columns: ['Month', 'FY25', 'FY24'], rows: INDIAN_FY_MONTHS.map((m, i) => [m, MONTHLY[i], MONTHLY_PREV[i]]) }}
+          >
+            <AreaChart
+              labels={INDIAN_FY_MONTHS}
+              series={[
+                { name: 'FY25', values: MONTHLY, area: true },
+                { name: 'FY24', values: MONTHLY_PREV, dashed: true, color: 'rgba(255,255,255,0.45)' },
+              ]}
+              markers={{ 6: 'Diwali', 11: 'Holi' }}
+              format={formatCrCompact}
+              height={230}
+            />
+          </ChartCard>
 
-        <LiveSalesFeed language={language} />
+          <LiveSalesFeed language={language} />
         </div>
 
         {/* All States Leaderboard */}
-        <div className="lg:col-span-3 glass-card p-5 flex flex-col gap-3">
+        <div className="lg:col-span-3 glass-card no-lift p-5 flex flex-col gap-3">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
-              <h3 className="font-display font-bold text-white text-base">{t('stateLeaderboard', language)}</h3>
-              <p className="text-mono-sm text-white/40">All {TOTALS.states} States + {TOTALS.uts} UTs · {displayedStates.length} shown</p>
+              <h3 className="font-display font-bold text-white text-[15px]">{t('stateLeaderboard', language)}</h3>
+              <p className="text-[11.5px] text-white/45">All {TOTALS.states} states + {TOTALS.uts} UTs · {displayedStates.length} shown · click a row for details</p>
             </div>
-            {/* Controls */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => setSortBy(sortBy === 'revenue' ? 'growth' : 'revenue')}
-                className="btn-ghost text-[10px] font-mono"
-              >
-                Sort: {sortBy === 'revenue' ? '₹ Revenue' : '% Growth'}
-              </button>
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-black/30 border border-white/10">
+              {(['revenue', 'growth'] as const).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => setSortBy(k)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors duration-300 ${sortBy === k ? 'text-white bg-white/10' : 'text-white/50 hover:text-white'}`}
+                  aria-pressed={sortBy === k}
+                >
+                  {k === 'revenue' ? '₹ Revenue' : '% Growth'}
+                </button>
+              ))}
               <button
                 onClick={() => setShowUT(!showUT)}
-                className={`btn-ghost text-[10px] font-mono ${showUT ? 'text-violet-400' : 'text-white/40'}`}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${showUT ? 'text-violet-300' : 'text-white/50'}`}
+                aria-pressed={!showUT}
               >
-                {showUT ? 'All (incl. UTs)' : 'States Only'}
+                {showUT ? 'Incl. UTs' : 'States only'}
               </button>
             </div>
           </div>
 
-          {/* Search + Band Filter */}
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-white/30" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/30" />
               <input
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
                 placeholder="Search state or city…"
                 aria-label="Search state or city"
-                className="w-full bg-black/30 border border-white/10 rounded-lg pl-7 pr-3 py-1.5 text-[12px] text-white placeholder-white/25 focus:outline-none focus:border-[#FF6B35]/40"
+                className="w-full bg-black/30 border border-white/10 rounded-lg pl-8 pr-3 py-2 text-[12.5px] text-white placeholder-white/25 focus:outline-none focus:border-[#FF6B35]/50"
               />
             </div>
             <select
               aria-label="Filter by growth band"
               value={filterBand}
               onChange={(e) => setFilterBand(e.target.value as GrowthBand | 'ALL')}
-              className="bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-white/70 focus:outline-none focus:border-[#FF6B35]/40 font-mono cursor-pointer"
+              className="bg-black/30 border border-white/10 rounded-lg px-2 py-2 text-[12px] text-white/80 focus:outline-none focus:border-[#FF6B35]/50 cursor-pointer"
             >
-              <option value="ALL">All Bands</option>
-              <option value="HIGH_GROWTH">High Growth</option>
+              <option value="ALL">All bands</option>
+              <option value="HIGH_GROWTH">High growth</option>
               <option value="OPTIMAL">Optimal</option>
               <option value="MONITOR">Monitor</option>
               <option value="RECOVERY">Recovery</option>
             </select>
           </div>
 
-          {/* Table Header */}
-          <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-2 text-label px-2 py-1 border-b border-white/5">
-            <span>STATE / UT</span>
-            <span className="text-right">REVENUE</span>
-            <span className="text-right">GROWTH</span>
-            <span className="text-right">GST%</span>
-            <span className="text-right">UPI%</span>
+          <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_16px] gap-2 text-label px-3 py-1 border-b border-white/5">
+            <span>State / UT</span>
+            <span className="text-right">Revenue</span>
+            <span className="text-right">Growth</span>
+            <span className="text-right">GST</span>
+            <span className="text-right">UPI</span>
+            <span />
           </div>
 
-          {/* State Rows */}
-          <div className="flex flex-col gap-1 overflow-y-auto max-h-[42vh] pr-1">
+          <div className="flex flex-col gap-1 overflow-y-auto max-h-[58vh] pr-1">
             {displayedStates.map((st, i) => (
-              <StateRow key={st.code} st={st} rank={i + 1} />
+              <StateRow key={st.code} st={st} rank={i + 1} onOpen={openState} />
             ))}
             {displayedStates.length === 0 && (
-              <div className="text-center py-8 text-white/30 text-sm font-mono">No states match your filter.</div>
+              <div className="text-center py-8 text-white/30 text-sm">No states match your filter.</div>
             )}
           </div>
         </div>

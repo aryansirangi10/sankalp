@@ -6,6 +6,17 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 
 export type FrameCallback = (elapsedSeconds: number, deltaSeconds: number) => void;
 
+interface CameraTween {
+  fromPos: THREE.Vector3;
+  toPos: THREE.Vector3;
+  fromTarget: THREE.Vector3;
+  toTarget: THREE.Vector3;
+  start: number;
+  duration: number;
+}
+
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
 // Every post-processing pass renders at this ratio, so capping it is the biggest GPU saving on retina screens.
 const MAX_PIXEL_RATIO = 1.5;
 
@@ -22,6 +33,7 @@ export class SankalpEngine {
   private clock = new THREE.Clock();
   private animId: number | null = null;
   private frameCallbacks = new Set<FrameCallback>();
+  private tween: CameraTween | null = null;
   private resizeObserver: ResizeObserver;
 
   constructor(container: HTMLElement, mode: 'globe' | 'map' = 'globe') {
@@ -37,8 +49,8 @@ export class SankalpEngine {
     // ── Camera ────────────────────────────────────────────────────────────────
     this.camera = new THREE.PerspectiveCamera(mode === 'map' ? 40 : 50, W / H, 0.1, 200);
     if (mode === 'map') {
-      // Isometric-ish view from above and front for the India map
-      this.camera.position.set(0, -4, 11);
+      // Start high above; the map view flies down to its resting angle (see flyTo)
+      this.camera.position.set(0, 24, 18);
     } else {
       this.camera.position.set(0, 2.5, 9);
     }
@@ -76,8 +88,14 @@ export class SankalpEngine {
     this.controls.enablePan = mode === 'map';
     this.controls.minDistance = mode === 'map' ? 3 : 4;
     this.controls.maxDistance = mode === 'map' ? 22 : 18;
-    this.controls.minPolarAngle = mode === 'map' ? Math.PI * 0.05 : Math.PI * 0.15;
-    this.controls.maxPolarAngle = mode === 'map' ? Math.PI * 0.65 : Math.PI * 0.82;
+    this.controls.minPolarAngle = mode === 'map' ? Math.PI * 0.02 : Math.PI * 0.15;
+    // Map: never dip below the ground plane
+    this.controls.maxPolarAngle = mode === 'map' ? Math.PI * 0.42 : Math.PI * 0.82;
+    this.controls.screenSpacePanning = false;
+    // Any manual interaction cancels an in-flight camera animation
+    this.controls.addEventListener('start', () => {
+      this.tween = null;
+    });
     this.controls.autoRotate = mode !== 'map';
     this.controls.autoRotateSpeed = 0.35;
 
@@ -118,6 +136,29 @@ export class SankalpEngine {
     return () => this.frameCallbacks.delete(cb);
   }
 
+  /** Smoothly move the camera and orbit target. */
+  public flyTo(position: THREE.Vector3, target: THREE.Vector3, durationMs = 1400) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) durationMs = 1;
+    this.tween = {
+      fromPos: this.camera.position.clone(),
+      toPos: position.clone(),
+      fromTarget: this.controls.target.clone(),
+      toTarget: target.clone(),
+      start: performance.now(),
+      duration: durationMs,
+    };
+  }
+
+  private stepTween() {
+    if (!this.tween) return;
+    const { fromPos, toPos, fromTarget, toTarget, start, duration } = this.tween;
+    const t = Math.min(1, (performance.now() - start) / duration);
+    const k = easeInOutCubic(t);
+    this.camera.position.lerpVectors(fromPos, toPos, k);
+    this.controls.target.lerpVectors(fromTarget, toTarget, k);
+    if (t >= 1) this.tween = null;
+  }
+
   private onResize = () => {
     const W = this.container.clientWidth || window.innerWidth;
     const H = this.container.clientHeight || window.innerHeight;
@@ -155,6 +196,7 @@ export class SankalpEngine {
     const elapsed = this.clock.elapsedTime;
     this.cursorLight.position.lerp(this.cursorTarget, 0.08);
     this.frameCallbacks.forEach((cb) => cb(elapsed, delta));
+    this.stepTween();
     this.controls.update();
     this.composer.render();
   };
