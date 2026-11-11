@@ -38,7 +38,6 @@ Real-boundary 3D India map · 31 analytics modes · live sales telemetry · GST 
 - [Troubleshooting](#troubleshooting)
 - [Known limitations](#known-limitations)
 - [Contributing](#contributing)
-- [Contributors](#contributors)
 - [Credits & license](#credits--license)
 
 ---
@@ -343,13 +342,6 @@ You can also host the frontend and backend separately, e.g. the frontend on Verc
 4. Open a pull request describing what changed and why
 
 ---
-
-## Contributors
-
-We welcome contributions from developers, analysts, designers and operators working on India-first business intelligence, dashboard instrumentation and data storytelling. Please keep the contribution workflow open, collaborative, and respectful of the project’s business context.
-
-- Core project direction and design iteration continue through the SANKALP repository.
-- Contributions are maintained through the standard GitHub pull request workflow documented above.
 
 ## Credits & license
 
